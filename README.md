@@ -9,10 +9,19 @@ This fork takes the archived v1 source and makes it build with current Xcode as 
 **What changed from the archived source:**
 
 - Migrated Swift 3 → Swift 5 (the code hadn't compiled on any Xcode released since ~2017)
-- Builds as a universal binary with a native arm64 slice; minimum macOS is now 11.0
+- Builds as a universal binary with a native arm64 slice; minimum macOS is now 12.0
 - Fixed a launch-sequence hang (`CFRunLoopRun()` in `applicationDidFinishLaunching`) that old macOS tolerated but modern macOS doesn't — it left the menu bar item unclickable and killed the periodic refresh
 - Status item ported to the modern `NSStatusItem.button` API so the icon and expiration countdown actually render
 - Custom menu bar icons (`IconOn`/`IconOff`/`IconOnDark`/`IconOffDark`) are now rendered as template images, so they adapt to menu bar appearance like a proper status icon
+- Signed with a Developer ID and notarized, so keychain access carries over between releases
+- Saving your password replaces a keychain item left by a differently signed NoMAD, and tells you if it fails
+- **Open at Login** checkbox in Preferences (macOS 13 and later)
+
+**Installing:** download the zip from the [Releases page](../../releases), unzip it, and move `NoMAD.app` to `/Applications`. You don't need the original NoMAD installer. On a new Mac, turn on **Use Keychain** in NoMAD's Preferences if you want it to save your password and sign in automatically; it's off by default.
+
+To start NoMAD automatically, turn on **Open at Login** in its Preferences. On macOS 12, add it to your login items in System Preferences instead. Don't also install the original `NoMAD-LaunchAgent.pkg`: use one or the other.
+
+**Upgrading from 2026.1.0 or an official build:** macOS may ask once for permission to use the saved "NoMAD" keychain item, because the app's signature has changed. Choose **Always Allow**.
 
 **Building it:** open `NoMAD.xcodeproj` in Xcode and build, or:
 
@@ -21,16 +30,9 @@ xcodebuild -project NoMAD.xcodeproj -scheme NoMAD -configuration Release build \
   CODE_SIGN_IDENTITY="-"
 ```
 
-Building from source is the preferred install: a copy you build locally is signed on your own machine and launches without any Gatekeeper friction.
+A build made this way is ad-hoc signed, so macOS treats every rebuild as a different app and asks again about the keychain item. `scripts/release.sh` makes the signed, notarized release; it needs a Developer ID certificate.
 
-**Prebuilt release (unsigned):** for convenience, a prebuilt universal `.zip` is available on the [Releases page](../../releases). It is **ad-hoc signed and not notarized** — there is no Developer ID behind this fork. Because the download is quarantined, macOS will refuse to open it the normal way. To run it, either:
-
-- right-click the app → **Open**, then approve it under **System Settings → Privacy & Security → Open Anyway**, or
-- clear the quarantine flag yourself: `xattr -d com.apple.quarantine /Applications/NoMAD.app`
-
-If any of that makes you uncomfortable (it should — you're trusting a stranger's binary), build from source. It's one `xcodebuild` invocation.
-
-**Caveats:** tested on the maintainer's own machines (macOS 26, Apple Silicon) against a real AD domain — Kerberos sign-in and renewal, password expiration display, keychain integration, and custom icons all verified working. Everything else inherits whatever state the 1.0.5-era code was in. MIT licensed, as upstream. Use at your own risk, and as always, read the man pages.
+**Caveats:** tested on the maintainer's own machines (macOS 26 and 27, Apple Silicon) against a real AD domain — Kerberos sign-in and renewal, password expiration display, keychain integration, and custom icons all verified working. Everything else inherits whatever state the 1.0.5-era code was in. MIT licensed, as upstream. Use at your own risk, and as always, read the man pages.
 
 The original archived README follows below.
 
