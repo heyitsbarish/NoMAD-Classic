@@ -368,23 +368,9 @@ class NoMADMenuController: NSObject, LoginWindowDelegate, PasswordChangeDelegate
             } else if (myErr?.contains("Preauthentication failed"))! {
                 myLogger.logit(.base, message:"Autologin password error.")
                 // password failed, let's delete it so as to not fail again
-                var myKeychainItem: SecKeychainItem?
-                var myErr: OSStatus
-                let serviceName = "NoMAD"
-                var passLength: UInt32 = 0
-                var passPtr: UnsafeMutableRawPointer? = nil
                 let name = defaults.string(forKey: Preferences.lastUser)! + "@" + defaults.string(forKey: Preferences.kerberosRealm)!
 
-                myErr = SecKeychainFindGenericPassword(nil,
-                                                       UInt32(serviceName.count),
-                                                       serviceName,
-                                                       UInt32(name.count),
-                                                       name,
-                                                       &passLength,
-                                                       &passPtr, &myKeychainItem)
-                if (myErr == 0) {
-                    SecKeychainItemDelete(myKeychainItem!)
-                } else {
+                if !KeychainUtil().findAndDelete(name) {
                     myLogger.logit(.base, message:"Error deleting Keychain entry.")
                 }
                 // now show the window
@@ -413,24 +399,9 @@ class NoMADMenuController: NSObject, LoginWindowDelegate, PasswordChangeDelegate
 
         // remove their password from the keychain if they're logging out
         if defaults.string(forKey: Preferences.lastUser) != "" && defaults.bool(forKey: Preferences.useKeychain) {
-            var myKeychainItem: SecKeychainItem?
-            var myErr: OSStatus
-            let serviceName = "NoMAD"
-            var passLength: UInt32 = 0
-            var passPtr: UnsafeMutableRawPointer? = nil
             let name = defaults.string(forKey: Preferences.lastUser)! + "@" + defaults.string(forKey: Preferences.kerberosRealm)!
 
-            myErr = SecKeychainFindGenericPassword(nil,
-                                                   UInt32(serviceName.count),
-                                                   serviceName,
-                                                   UInt32(name.count),
-                                                   name,
-                                                   &passLength,
-                                                   &passPtr, &myKeychainItem)
-
-            if (myErr == 0) {
-                SecKeychainItemDelete(myKeychainItem!)
-            } else {
+            if !KeychainUtil().findAndDelete(name) {
                 myLogger.logit(.base, message:"Error deleting Keychain entry.")
             }
         } else {
@@ -902,23 +873,9 @@ class NoMADMenuController: NSObject, LoginWindowDelegate, PasswordChangeDelegate
             } else if (myErr?.contains("Preauthentication failed"))! {
                 myLogger.logit(.base, message:"Autologin password error.")
                 // password failed, let's delete it so as to not fail again
-                var myKeychainItem: SecKeychainItem?
-                var myErr: OSStatus
-                let serviceName = "NoMAD"
-                var passLength: UInt32 = 0
-                var passPtr: UnsafeMutableRawPointer? = nil
                 let name = defaults.string(forKey: Preferences.lastUser)! + "@" + defaults.string(forKey: Preferences.kerberosRealm)!
 
-                myErr = SecKeychainFindGenericPassword(nil,
-                                                       UInt32(serviceName.count),
-                                                       serviceName,
-                                                       UInt32(name.count),
-                                                       name,
-                                                       &passLength,
-                                                       &passPtr, &myKeychainItem)
-                if (myErr == 0) {
-                    SecKeychainItemDelete(myKeychainItem!)
-                } else {
+                if !KeychainUtil().findAndDelete(name) {
                     myLogger.logit(.base, message:"Error deleting Keychain entry.")
                 }
                 // now show the window
@@ -995,11 +952,12 @@ class NoMADMenuController: NSObject, LoginWindowDelegate, PasswordChangeDelegate
                 let userPrinc = user + "@" + defaults.string(forKey: Preferences.kerberosRealm)!
                 let myKerbUtil = KerbUtil()
                 let myErr = myKerbUtil.getKerbCredentials(password, userPrinc)
-                print(myErr)
                 if myErr == nil {
                     let keychainUtil = KeychainUtil()
                     let status = keychainUtil.updatePassword(userPrinc, pass: password!)
-                    print(status)
+                    if !status {
+                        KeychainUtil.showSaveError(keychainUtil.myErr)
+                    }
                 }
                 doTheNeedfull()
             } else {

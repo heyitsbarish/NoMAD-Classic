@@ -8,7 +8,7 @@
 
 // class to manage all keychain interaction
 
-import Foundation
+import Cocoa
 import Security
 
 struct certDates {
@@ -33,12 +33,15 @@ class KeychainUtil {
 
     func findPassword(_ name: String) throws -> String {
 
-        myErr = SecKeychainFindGenericPassword(nil, UInt32(serviceName.count), serviceName, UInt32(name.count), name, &passLength, &passPtr, &myKeychainItem)
+        myErr = SecKeychainFindGenericPassword(nil, UInt32(serviceName.utf8.count), serviceName, UInt32(name.utf8.count), name, &passLength, &passPtr, &myKeychainItem)
 
         if myErr == OSStatus(errSecSuccess) {
             let password = NSString(bytes: passPtr!, length: Int(passLength), encoding: String.Encoding.utf8.rawValue)
             return password as! String
         } else {
+            if myErr != errSecItemNotFound {
+                myLogger.logit(.base, message: "Unable to read keychain item: " + KeychainUtil.describe(myErr))
+            }
             throw NoADError.noStoredPassword
         }
     }
@@ -47,33 +50,60 @@ class KeychainUtil {
 
     func setPassword(_ name: String, pass: String) -> OSStatus {
 
-        myErr = SecKeychainAddGenericPassword(nil, UInt32(serviceName.count), serviceName, UInt32(name.count), name, UInt32(pass.count), pass, nil)
+        myErr = SecKeychainAddGenericPassword(nil, UInt32(serviceName.utf8.count), serviceName, UInt32(name.utf8.count), name, UInt32(pass.utf8.count), pass, nil)
 
         return myErr
     }
     
     // update the password
+    //
+    // Any existing item is replaced, not modified, so that the new item's access
+    // list trusts this build of the app.
 
     func updatePassword(_ name: String, pass: String) -> Bool {
-        if (try? findPassword(name)) != nil {
-            deletePassword()
+        let deleteStatus = deleteExisting(name)
+        if deleteStatus != errSecSuccess && deleteStatus != errSecItemNotFound {
+            myLogger.logit(LogLevel.base, message: "Unable to remove old keychain item: " + KeychainUtil.describe(deleteStatus))
         }
         myErr = setPassword(name, pass: pass)
-        if myErr == OSStatus(errSecSuccess) {
+        if myErr == errSecSuccess {
             return true
         } else {
-            myLogger.logit(LogLevel.base, message: "Unable to update keychain password.")
+            myLogger.logit(LogLevel.base, message: "Unable to update keychain password: " + KeychainUtil.describe(myErr))
             return false
         }
     }
 
-    // delete the password from the keychain
+    // delete the item without reading its password. Asking for the password would
+    // fail, or prompt, when the item was created by a differently signed NoMAD.
 
-    func deletePassword() -> OSStatus {
-        myErr = SecKeychainItemDelete(myKeychainItem!)
+    private func deleteExisting(_ name: String) -> OSStatus {
+        var item: SecKeychainItem?
+        myErr = SecKeychainFindGenericPassword(nil, UInt32(serviceName.utf8.count), serviceName, UInt32(name.utf8.count), name, nil, nil, &item)
+        if myErr == errSecSuccess, let item = item {
+            myErr = SecKeychainItemDelete(item)
+        }
         return myErr
     }
-    
+
+    static func describe(_ status: OSStatus) -> String {
+        let text = SecCopyErrorMessageString(status, nil) as String? ?? "Unknown error"
+        return "\(text) (\(status))"
+    }
+
+    // tell the user their password wasn't saved
+
+    static func showSaveError(_ status: OSStatus) {
+        DispatchQueue.main.async {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "NoMAD couldn't save your password in the keychain."
+            alert.informativeText = "You won't be signed in automatically next time.\n\n" + describe(status)
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+        }
+    }
+
     // check to see if the deafult Keychain is locked
     
     func checkLockedKeychain() -> Bool {
@@ -104,16 +134,7 @@ class KeychainUtil {
     // convience functions
 
     func findAndDelete(_ name: String) -> Bool {
-        do {
-            try findPassword(name)
-        } catch{
-            return false
-        }
-        if ( deletePassword() == 0 ) {
-            return true
-        } else {
-            return false
-        }
+        return deleteExisting(name) == errSecSuccess
     }
 
     // return the last expiration date for any certs that match the domain and user

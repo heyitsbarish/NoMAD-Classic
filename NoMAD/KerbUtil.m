@@ -120,7 +120,7 @@ extern OSStatus SecKeychainResetLogin(UInt32 passwordLength, const void* passwor
     authEnvironmentItems[0].value = (void *)[NSUserName() UTF8String];
     authEnvironmentItems[0].flags = 0;
     authEnvironmentItems[1].name = kAuthorizationEnvironmentPassword;
-    authEnvironmentItems[1].valueLength = myPassword.length;
+    authEnvironmentItems[1].valueLength = [myPassword lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
     authEnvironmentItems[1].value = (void *)[myPassword UTF8String];
     authEnvironmentItems[1].flags = 0;
     AuthorizationEnvironment authEnvironment;
@@ -147,7 +147,7 @@ extern OSStatus SecKeychainResetLogin(UInt32 passwordLength, const void* passwor
     SecKeychainCopyDefault ( &myDefaultKeychain);
 
     NSLog(@"changing keychain password");
-    err = SecKeychainChangePassword ( myDefaultKeychain, (UInt32)oldPassword.length , [oldPassword UTF8String], (UInt32)newPassword.length, [newPassword UTF8String] );
+    err = SecKeychainChangePassword ( myDefaultKeychain, (UInt32)[oldPassword lengthOfBytesUsingEncoding:NSUTF8StringEncoding] , [oldPassword UTF8String], (UInt32)[newPassword lengthOfBytesUsingEncoding:NSUTF8StringEncoding], [newPassword UTF8String] );
 
     if ( err == noErr ) {
         //if we're done we should go away
@@ -165,7 +165,7 @@ extern OSStatus SecKeychainResetLogin(UInt32 passwordLength, const void* passwor
 }
 
 - (OSStatus)resetKeychain:(NSString *)password {
-    return SecKeychainResetLogin((UInt32)password.length, [password UTF8String], YES);
+    return SecKeychainResetLogin((UInt32)[password lengthOfBytesUsingEncoding:NSUTF8StringEncoding], [password UTF8String], YES);
 }
 
 @end

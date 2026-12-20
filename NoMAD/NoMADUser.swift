@@ -206,7 +206,7 @@ class NoMADUser {
         }
 
         // Test if the keychain password is correct by trying to unlock it.
-        let passwordLength = UInt32(password.count)
+        let passwordLength = UInt32(password.utf8.count)
         err = SecKeychainUnlock(myDefaultKeychain, passwordLength, password, true)
         if (err == noErr) {
             return true
@@ -363,7 +363,7 @@ class NoMADUser {
 
         var oldPasswordMutable = oldPassword
 
-        err = SecKeychainUnlock(myDefaultKeychain, UInt32(oldPasswordMutable.count), &oldPasswordMutable, true)
+        err = SecKeychainUnlock(myDefaultKeychain, UInt32(oldPasswordMutable.utf8.count), &oldPasswordMutable, true)
 
         if err != noErr {
             myLogger.logit(LogLevel.base, message: "Error unlocking default keychain to sync password.")
@@ -371,7 +371,7 @@ class NoMADUser {
             return
         }
 
-        err = SecKeychainChangePassword(myDefaultKeychain, UInt32(oldPassword.count), oldPassword, UInt32(newPassword1.count), newPassword1)
+        err = SecKeychainChangePassword(myDefaultKeychain, UInt32(oldPassword.utf8.count), oldPassword, UInt32(newPassword1.utf8.count), newPassword1)
 
         if (err == noErr) {
             myLogger.logit(LogLevel.info, message: "Changed keychain password successfully.")
@@ -395,6 +395,10 @@ class NoMADUser {
         var status: Bool = false
 
         status = keychainUtil.updatePassword(kerberosPrincipal, pass: newPassword1)
+
+        if !status {
+            KeychainUtil.showSaveError(keychainUtil.myErr)
+        }
 
         return status
     }
